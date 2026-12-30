@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { getCollectionDocs } from '../firebase/db'
+import { getCollectionDocs, getSingleDoc } from '../firebase/db'
 
 // Import initial fallback data
 import { blogPosts as initialBlogs } from '../data/blog'
@@ -9,6 +9,17 @@ import { experience as initialExperience } from '../data/experience'
 import { skills as initialSkills } from '../data/skills'
 import { education as initialEducation } from '../data/education'
 import { speakingEngagements as initialSpeaking } from '../data/speaking'
+import defaultResumePdf from '../assets/George_Ikwegbu_CV.pdf'
+
+const DEFAULT_RESUME = {
+    url: defaultResumePdf,
+    storagePath: null,
+    fileName: 'George_Ikwegbu_CV.pdf',
+    fileSize: null,
+    updatedAt: null,
+    source: 'default',
+    deleted: false
+}
 
 export const useMainStore = defineStore('main', {
     state: () => ({
@@ -28,6 +39,10 @@ export const useMainStore = defineStore('main', {
         skills: initialSkills,
         education: initialEducation,
         speaking: initialSpeaking,
+
+        // Resume / CV document (fetched from settings/resume)
+        resume: null,
+        resumeLoaded: false,
 
         // Loading and error states
         isLoadingData: false,
@@ -73,7 +88,8 @@ export const useMainStore = defineStore('main', {
                     this.fetchExperience(),
                     this.fetchSkills(),
                     this.fetchEducation(),
-                    this.fetchSpeaking()
+                    this.fetchSpeaking(),
+                    this.fetchResume()
                 ])
                 this.lastFetchedAt = new Date().toISOString()
             } catch (error) {
@@ -158,6 +174,44 @@ export const useMainStore = defineStore('main', {
                 }
             } catch (err) {
                 console.warn('Fallback to static speaking:', err.message)
+            }
+        },
+
+        async fetchResume() {
+            try {
+                const data = await getSingleDoc('settings', 'resume')
+                if (!data) {
+                    // Document has not been created yet — serve bundled default CV
+                    this.resume = { ...DEFAULT_RESUME }
+                } else if (data.deleted || !data.url) {
+                    // Explicitly deleted in Admin — hide Download CV button
+                    this.resume = {
+                        url: null,
+                        storagePath: null,
+                        fileName: null,
+                        fileSize: null,
+                        updatedAt: data.updatedAt || null,
+                        source: 'none',
+                        deleted: true
+                    }
+                } else {
+                    this.resume = {
+                        url: data.url,
+                        storagePath: data.storagePath || null,
+                        fileName: data.fileName || 'George_Ikwegbu_CV.pdf',
+                        fileSize: data.fileSize || null,
+                        updatedAt: data.updatedAt || data.uploadedAt || null,
+                        source: 'firebase',
+                        deleted: false
+                    }
+                }
+            } catch (err) {
+                console.warn('Fallback to static resume:', err.message)
+                if (!this.resume) {
+                    this.resume = { ...DEFAULT_RESUME }
+                }
+            } finally {
+                this.resumeLoaded = true
             }
         }
     }

@@ -6,15 +6,18 @@ import { storage } from "./config";
  * @param {File} file
  * @param {string} folder
  * @param {function} onProgress (optional callback for progress 0-100)
+ * @param {object|null} metadata (optional Firebase UploadMetadata)
  * @returns {Promise<{ downloadUrl: string, fullPath: string }>}
  */
-export async function uploadFileToStorage(file, folder = "projects", onProgress = null) {
+export async function uploadFileToStorage(file, folder = "projects", onProgress = null, metadata = null) {
   const timestamp = Date.now();
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
   const fullPath = `${folder}/${timestamp}_${safeName}`;
   const storageRef = ref(storage, fullPath);
 
-  const uploadTask = uploadBytesResumable(storageRef, file);
+  const uploadTask = metadata
+    ? uploadBytesResumable(storageRef, file, metadata)
+    : uploadBytesResumable(storageRef, file);
 
   return new Promise((resolve, reject) => {
     uploadTask.on(

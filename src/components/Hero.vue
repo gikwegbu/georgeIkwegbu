@@ -58,11 +58,16 @@
           View My Work
         </button>
         <a 
-          :href="resumePdf" 
-          download="George_Ikwegbu_CV.pdf"
-          class="px-8 py-3 border border-gray-600 text-white font-medium rounded-full hover:border-electric-blue hover:text-electric-blue hover:bg-white/5 transition-all duration-300 w-full sm:w-auto"
+          v-if="hasResume"
+          :href="resumeUrl" 
+          :download="resumeFileName"
+          :target="isRemoteResume ? '_blank' : undefined"
+          :rel="isRemoteResume ? 'noopener noreferrer' : undefined"
+          @click="handleDownloadCv"
+          class="px-8 py-3 border border-gray-600 text-white font-medium rounded-full hover:border-electric-blue hover:text-electric-blue hover:bg-white/5 transition-all duration-300 w-full sm:w-auto cursor-pointer"
+          :class="{ 'opacity-60 pointer-events-none': isDownloadingCv }"
         >
-          Download CV
+          {{ isDownloadingCv ? 'Downloading...' : 'Download CV' }}
         </a>
       </div>
       
@@ -98,8 +103,44 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
-import resumePdf from '../assets/George_Ikwegbu_CV.pdf'
+import { ref, computed, onMounted } from 'vue'
+import { useMainStore } from '../store'
+
+const store = useMainStore()
+const isDownloadingCv = ref(false)
+
+const resumeUrl = computed(() => store.resume?.url || '')
+const resumeFileName = computed(() => store.resume?.fileName || 'George_Ikwegbu_CV.pdf')
+const hasResume = computed(() => Boolean(store.resume?.url) && !store.resume?.deleted)
+const isRemoteResume = computed(() => resumeUrl.value.startsWith('http'))
+
+const handleDownloadCv = async (event) => {
+  if (!resumeUrl.value || !isRemoteResume.value) return
+
+  event.preventDefault()
+  isDownloadingCv.value = true
+  try {
+    const response = await fetch(resumeUrl.value)
+    if (!response.ok) throw new Error('Download failed')
+    const blob = await response.blob()
+    const blobUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = blobUrl
+    link.download = resumeFileName.value
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(blobUrl)
+  } catch {
+    // Fallback if storage bucket CORS prevents blob fetch
+    const win = window.open(resumeUrl.value, '_blank', 'noopener,noreferrer')
+    if (!win) {
+      window.location.href = resumeUrl.value
+    }
+  } finally {
+    isDownloadingCv.value = false
+  }
+}
 
 const displayedText = ref('')
 const roles = [
