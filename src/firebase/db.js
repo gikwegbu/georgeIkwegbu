@@ -1,6 +1,7 @@
 import {
   collection,
   getDocs,
+  getDoc,
   doc,
   addDoc,
   setDoc,
@@ -35,6 +36,24 @@ export async function getCollectionDocs(collectionName, sortField = "order", sor
     return snapshot.docs.map((d) => ({ ...d.data(), id: d.id }));
   } catch (error) {
     console.warn(`Error fetching ${collectionName} from Firestore:`, error);
+    throw error;
+  }
+}
+
+/**
+ * Fetch a single document from Firestore by collection name and document ID.
+ * Returns null if the document does not exist.
+ */
+export async function getSingleDoc(collectionName, docId) {
+  try {
+    const docRef = doc(db, collectionName, docId);
+    const snapshot = await getDoc(docRef);
+    if (!snapshot.exists()) {
+      return null;
+    }
+    return { ...snapshot.data(), id: snapshot.id };
+  } catch (error) {
+    console.warn(`Error fetching ${collectionName}/${docId} from Firestore:`, error);
     throw error;
   }
 }

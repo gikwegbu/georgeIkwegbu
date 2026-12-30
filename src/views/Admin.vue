@@ -1,8 +1,21 @@
 <template>
   <div class="min-h-screen bg-[#070709] text-gray-100 font-body selection:bg-electric-blue selection:text-black">
     <!-- TOP NAVIGATION -->
-    <header class="border-b border-gray-800 bg-gray-900/60 backdrop-blur-md sticky top-0 z-30 px-4 lg:px-8 py-3.5 flex items-center justify-between">
+    <header class="border-b border-gray-800 bg-gray-900/60 backdrop-blur-md sticky top-0 z-30 px-4 lg:px-6 py-3.5 flex items-center justify-between">
       <div class="flex items-center gap-3">
+        <!-- Mobile Sidebar Toggle (GitHub-style) -->
+        <button
+          v-if="user"
+          type="button"
+          @click="sidebarOpen = !sidebarOpen"
+          class="lg:hidden p-2 -ml-1 rounded-lg border border-gray-800 bg-gray-900/80 text-gray-300 hover:text-white hover:border-gray-700 transition-colors"
+          aria-label="Toggle navigation sidebar"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
+
         <router-link to="/" class="flex items-center gap-2 group">
           <div class="w-8 h-8 rounded-lg bg-electric-blue/10 border border-electric-blue/40 flex items-center justify-center text-electric-blue font-bold font-mono text-sm group-hover:bg-electric-blue group-hover:text-black transition-colors">
             G
@@ -113,51 +126,351 @@
       </div>
     </main>
 
-    <!-- DASHBOARD VIEW -->
-    <main v-else class="max-w-7xl mx-auto px-4 lg:px-8 py-8 space-y-8">
-      <!-- DASHBOARD HEADER -->
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-gray-800">
-        <div>
-          <h1 class="text-2xl sm:text-3xl font-display font-bold text-white">Content <span class="text-electric-blue">Manager</span></h1>
-          <p class="text-gray-400 text-sm mt-1">Manage real-time documents connected to Cloud Firestore and Firebase Storage</p>
+    <!-- DASHBOARD VIEW (GITHUB-STYLE SIDEBAR LAYOUT) -->
+    <div v-else class="flex min-h-[calc(100vh-61px)] relative">
+      <!-- MOBILE SIDEBAR BACKDROP -->
+      <transition name="fade">
+        <div
+          v-if="sidebarOpen"
+          @click="sidebarOpen = false"
+          class="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm lg:hidden"
+        ></div>
+      </transition>
+
+      <!-- MOBILE SLIDE-OVER SIDEBAR DRAWER -->
+      <aside
+        class="fixed inset-y-0 left-0 z-50 w-72 bg-[#0a0a0f] border-r border-gray-800 flex flex-col transform transition-transform duration-200 ease-out lg:hidden"
+        :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
+      >
+        <div class="px-4 py-3.5 border-b border-gray-800 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <div class="w-7 h-7 rounded-lg bg-electric-blue/10 border border-electric-blue/40 flex items-center justify-center text-electric-blue font-bold font-mono text-xs">
+              G
+            </div>
+            <span class="font-display font-bold text-sm text-white">Navigation</span>
+          </div>
+          <button
+            type="button"
+            @click="sidebarOpen = false"
+            class="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition-colors"
+            aria-label="Close sidebar"
+          >
+            ✕
+          </button>
         </div>
 
-        <div class="flex items-center gap-3 flex-wrap">
-          <button
-            @click="refreshCurrentCollection"
-            :disabled="loading"
-            class="px-3.5 py-2 rounded-xl text-xs font-medium border border-gray-800 bg-gray-900 hover:bg-gray-800 text-gray-300 transition-colors flex items-center gap-1.5"
-          >
-            <svg class="w-3.5 h-3.5" :class="{ 'animate-spin': loading }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-            <span>Refresh</span>
-          </button>
-          <button
-            @click="openAddModal"
-            class="px-4 py-2 rounded-xl text-xs font-bold bg-electric-blue text-black hover:opacity-90 transition-opacity flex items-center gap-1.5 shadow-lg shadow-electric-blue/10"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-            <span>Add {{ activeTabTitle }}</span>
-          </button>
-        </div>
-      </div>
+        <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-5 custom-scrollbar">
+          <div v-for="(group, gIdx) in sidebarGroups" :key="group.label" :class="{ 'pt-4 border-t border-gray-800/80': gIdx > 0 }">
+            <div class="px-3 mb-2 text-[11px] font-mono font-semibold uppercase tracking-wider text-gray-500">
+              {{ group.label }}
+            </div>
+            <div class="space-y-0.5">
+              <button
+                v-for="tab in group.items"
+                :key="tab.id"
+                type="button"
+                @click="selectTab(tab.id)"
+                class="relative w-full px-3 py-2 rounded-lg text-sm transition-colors flex items-center gap-2.5 text-left"
+                :class="activeTab === tab.id
+                  ? 'bg-gray-800/80 text-white font-semibold'
+                  : 'text-gray-400 hover:text-gray-100 hover:bg-gray-900/80'"
+              >
+                <span
+                  v-if="activeTab === tab.id"
+                  class="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-full bg-electric-blue"
+                ></span>
+                <span class="text-base leading-none">{{ tab.icon }}</span>
+                <span class="truncate">{{ tab.title }}</span>
+                <span
+                  class="ml-auto px-2 py-0.5 rounded-full text-[11px] font-mono"
+                  :class="activeTab === tab.id ? 'bg-electric-blue/15 text-electric-blue' : 'bg-gray-800/90 text-gray-400'"
+                >
+                  {{ getCollectionCount(tab.id) }}
+                </span>
+              </button>
+            </div>
+          </div>
+        </nav>
+      </aside>
 
-      <!-- TABS NAVIGATION -->
-      <div class="flex gap-2 overflow-x-auto pb-2 scrollbar-thin">
-        <button
-          v-for="tab in tabs"
-          :key="tab.id"
-          @click="activeTab = tab.id"
-          class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all whitespace-nowrap flex items-center gap-2 border"
-          :class="activeTab === tab.id ? 'bg-electric-blue/10 border-electric-blue text-electric-blue font-bold' : 'bg-gray-900/60 border-gray-800 text-gray-400 hover:text-white hover:border-gray-700'"
-        >
-          <span>{{ tab.icon }}</span>
-          <span>{{ tab.title }}</span>
-          <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-gray-800 text-gray-300">
-            {{ getCollectionCount(tab.id) }}
+      <!-- DESKTOP LEFT SIDEBAR (GITHUB-STYLE) -->
+      <aside class="hidden lg:flex lg:flex-col w-64 shrink-0 border-r border-gray-800/80 bg-[#0a0a0f]/70 sticky top-[61px] h-[calc(100vh-61px)] overflow-y-auto custom-scrollbar">
+        <nav class="flex-1 px-3 py-6 space-y-5">
+          <div v-for="(group, gIdx) in sidebarGroups" :key="group.label" :class="{ 'pt-4 border-t border-gray-800/80': gIdx > 0 }">
+            <div class="px-3 mb-2 text-[11px] font-mono font-semibold uppercase tracking-wider text-gray-500">
+              {{ group.label }}
+            </div>
+            <div class="space-y-0.5">
+              <button
+                v-for="tab in group.items"
+                :key="tab.id"
+                type="button"
+                @click="selectTab(tab.id)"
+                class="relative w-full px-3 py-2 rounded-lg text-sm transition-colors flex items-center gap-2.5 text-left"
+                :class="activeTab === tab.id
+                  ? 'bg-gray-800/80 text-white font-semibold'
+                  : 'text-gray-400 hover:text-gray-100 hover:bg-gray-900/80'"
+              >
+                <span
+                  v-if="activeTab === tab.id"
+                  class="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-full bg-electric-blue"
+                ></span>
+                <span class="text-base leading-none">{{ tab.icon }}</span>
+                <span class="truncate">{{ tab.title }}</span>
+                <span
+                  class="ml-auto px-2 py-0.5 rounded-full text-[11px] font-mono"
+                  :class="activeTab === tab.id ? 'bg-electric-blue/15 text-electric-blue' : 'bg-gray-800/90 text-gray-400'"
+                >
+                  {{ getCollectionCount(tab.id) }}
+                </span>
+              </button>
+            </div>
+          </div>
+        </nav>
+
+        <div class="px-4 py-3.5 border-t border-gray-800/80 text-[11px] font-mono text-gray-500 flex items-center justify-between">
+          <span class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            Firestore Live
           </span>
-        </button>
-      </div>
+          <span>{{ tabs.length }} sections</span>
+        </div>
+      </aside>
 
+      <!-- MAIN CONTENT AREA -->
+      <main class="flex-1 min-w-0">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+          <!-- DASHBOARD HEADER -->
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-gray-800">
+            <div>
+              <div class="flex items-center gap-2.5">
+                <span class="text-2xl leading-none">{{ activeTabObj?.icon }}</span>
+                <h1 class="text-2xl sm:text-3xl font-display font-bold text-white">{{ activeTabTitle }}</h1>
+              </div>
+              <p class="text-gray-400 text-sm mt-1">Manage real-time documents connected to Cloud Firestore and Firebase Storage</p>
+            </div>
+
+            <div class="flex items-center gap-3 flex-wrap">
+              <button
+                type="button"
+                @click="sidebarOpen = true"
+                class="lg:hidden px-3.5 py-2 rounded-xl text-xs font-medium border border-gray-800 bg-gray-900 hover:bg-gray-800 text-gray-300 transition-colors flex items-center gap-1.5"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                <span>Sections</span>
+              </button>
+              <button
+                @click="refreshCurrentCollection"
+                :disabled="loading"
+                class="px-3.5 py-2 rounded-xl text-xs font-medium border border-gray-800 bg-gray-900 hover:bg-gray-800 text-gray-300 transition-colors flex items-center gap-1.5"
+              >
+                <svg class="w-3.5 h-3.5" :class="{ 'animate-spin': loading }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                <span>Refresh</span>
+              </button>
+              <button
+                v-if="activeTab === 'resume'"
+                @click="triggerResumeFileInput"
+                :disabled="resumeUpload.isUploading"
+                class="px-4 py-2 rounded-xl text-xs font-bold bg-electric-blue text-black hover:opacity-90 transition-opacity flex items-center gap-1.5 shadow-lg shadow-electric-blue/10 disabled:opacity-50"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                <span>{{ hasActiveResume ? 'Update CV' : 'Upload CV' }}</span>
+              </button>
+              <button
+                v-else
+                @click="openAddModal"
+                class="px-4 py-2 rounded-xl text-xs font-bold bg-electric-blue text-black hover:opacity-90 transition-opacity flex items-center gap-1.5 shadow-lg shadow-electric-blue/10"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                <span>Add {{ activeTabTitle }}</span>
+              </button>
+            </div>
+          </div>
+
+      <!-- DEDICATED RESUME / CV MANAGER -->
+      <section v-if="activeTab === 'resume'" class="space-y-6">
+        <input
+          ref="resumeFileInput"
+          type="file"
+          accept="application/pdf,.pdf"
+          class="hidden"
+          @change="handleResumeUpload"
+        />
+
+        <!-- Upload Progress Banner -->
+        <div
+          v-if="resumeUpload.isUploading"
+          class="p-4 rounded-2xl bg-electric-blue/10 border border-electric-blue/30 space-y-2"
+        >
+          <div class="flex items-center justify-between text-xs font-mono text-electric-blue">
+            <span>Uploading {{ resumeUpload.fileName || 'CV' }} to Firebase Storage...</span>
+            <span>{{ resumeUpload.progress }}%</span>
+          </div>
+          <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
+            <div
+              class="h-full bg-electric-blue transition-all duration-200"
+              :style="{ width: resumeUpload.progress + '%' }"
+            ></div>
+          </div>
+        </div>
+
+        <!-- Loading State -->
+        <div v-if="loading && !store.resumeLoaded" class="py-20 text-center text-gray-500 text-sm animate-pulse flex flex-col items-center gap-2">
+          <div class="w-8 h-8 rounded-full border-2 border-electric-blue border-t-transparent animate-spin"></div>
+          <span>Loading Resume / CV from Firestore...</span>
+        </div>
+
+        <!-- Active CV Card -->
+        <div
+          v-else-if="hasActiveResume"
+          @dragover.prevent="resumeDragActive = true"
+          @dragleave.prevent="resumeDragActive = false"
+          @drop.prevent="handleResumeDrop"
+          class="bg-gray-900/60 border rounded-2xl p-6 sm:p-8 transition-all duration-200"
+          :class="resumeDragActive ? 'border-electric-blue bg-electric-blue/5' : 'border-gray-800'"
+        >
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <!-- Clickable Document Info -->
+            <div
+              @click="openResumePreview"
+              class="flex items-start gap-4 cursor-pointer group flex-1 min-w-0"
+              title="Click to view CV"
+            >
+              <div class="w-14 h-16 shrink-0 rounded-xl bg-rose-500/10 border border-rose-500/30 flex flex-col items-center justify-center text-rose-400 group-hover:scale-105 group-hover:border-electric-blue/50 transition-all">
+                <svg class="w-6 h-6 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                </svg>
+                <span class="text-[9px] font-mono font-bold tracking-wider uppercase">PDF</span>
+              </div>
+
+              <div class="min-w-0 flex-1 space-y-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span
+                    class="px-2.5 py-0.5 rounded-full text-[10px] font-mono border"
+                    :class="store.resume.source === 'firebase'
+                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                      : 'bg-amber-500/10 text-amber-300 border-amber-500/30'"
+                  >
+                    {{ store.resume.source === 'firebase' ? 'Cloud Storage' : 'Bundled Default' }}
+                  </span>
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-electric-blue/10 text-electric-blue border border-electric-blue/20">
+                    Visible on Hero
+                  </span>
+                </div>
+
+                <h3 class="text-lg sm:text-xl font-bold text-white group-hover:text-electric-blue transition-colors truncate">
+                  {{ store.resume.fileName }}
+                </h3>
+
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-400 font-mono">
+                  <span v-if="formattedResumeSize">Size: {{ formattedResumeSize }}</span>
+                  <span v-if="formattedResumeUpdatedAt">Updated: {{ formattedResumeUpdatedAt }}</span>
+                  <span v-if="store.resume.source === 'default'" class="text-amber-300/80">
+                    Using built-in asset — upload a new PDF to manage it in Firebase Storage.
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                @click="openResumePreview"
+                class="px-4 py-2 rounded-xl text-xs font-medium bg-gray-800 hover:bg-gray-700 text-white border border-gray-700 transition-colors flex items-center gap-1.5"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                <span>View CV</span>
+              </button>
+
+              <a
+                :href="store.resume.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="px-3.5 py-2 rounded-xl text-xs font-medium bg-gray-900 hover:bg-gray-800 text-gray-300 border border-gray-800 transition-colors flex items-center gap-1.5"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                <span>New Tab</span>
+              </a>
+
+              <button
+                type="button"
+                @click="triggerResumeFileInput"
+                :disabled="resumeUpload.isUploading"
+                class="px-4 py-2 rounded-xl text-xs font-bold bg-electric-blue text-black hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center gap-1.5"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                <span>Update</span>
+              </button>
+
+              <button
+                type="button"
+                @click="deleteResumeModal.show = true"
+                :disabled="resumeUpload.isUploading"
+                class="px-4 py-2 rounded-xl text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20 hover:bg-rose-500/20 transition-colors disabled:opacity-50 flex items-center gap-1.5"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                <span>Delete</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Inline Quick Preview Frame -->
+          <div class="mt-6 pt-6 border-t border-gray-800/80">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-mono text-gray-400">Preview (click card or View CV for full screen)</span>
+              <span class="text-[11px] text-gray-500">Tip: Drag &amp; drop a new PDF anywhere on this card to replace it</span>
+            </div>
+            <div
+              @click="openResumePreview"
+              class="relative h-[420px] rounded-xl overflow-hidden border border-gray-800 bg-gray-950 cursor-pointer group"
+            >
+              <iframe
+                :src="store.resume.url"
+                :title="store.resume.fileName || 'Resume Preview'"
+                class="w-full h-full pointer-events-none"
+              ></iframe>
+              <div class="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
+                <span class="opacity-0 group-hover:opacity-100 transition-opacity px-4 py-2 rounded-xl bg-black/80 border border-electric-blue/40 text-electric-blue text-xs font-mono backdrop-blur-sm">
+                  Click to expand preview
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Empty / Deleted CV State -->
+        <div
+          v-else
+          @dragover.prevent="resumeDragActive = true"
+          @dragleave.prevent="resumeDragActive = false"
+          @drop.prevent="handleResumeDrop"
+          class="py-16 text-center border-2 border-dashed rounded-2xl p-8 transition-colors"
+          :class="resumeDragActive ? 'border-electric-blue bg-electric-blue/5' : 'border-gray-800 bg-gray-900/20'"
+        >
+          <div class="w-14 h-14 rounded-2xl bg-gray-900 border border-gray-800 flex items-center justify-center text-2xl mx-auto mb-4">
+            📄
+          </div>
+          <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-rose-500/10 text-rose-400 border border-rose-500/20 mb-3">
+            Hidden on Hero
+          </span>
+          <h3 class="text-lg font-bold text-white mb-1.5">No Active Resume / CV</h3>
+          <p class="text-gray-400 text-xs max-w-md mx-auto mb-6 leading-relaxed">
+            The <strong class="text-gray-200">Download CV</strong> button is currently hidden on your portfolio Hero section. Upload or drop a PDF file here to restore it.
+          </p>
+          <button
+            type="button"
+            @click="triggerResumeFileInput"
+            :disabled="resumeUpload.isUploading"
+            class="px-5 py-2.5 rounded-xl text-xs font-bold bg-electric-blue text-black hover:opacity-90 transition-opacity disabled:opacity-50 inline-flex items-center gap-2 shadow-lg shadow-electric-blue/10"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            <span>Upload CV (PDF)</span>
+          </button>
+        </div>
+      </section>
+
+      <template v-else>
       <!-- SEARCH BAR -->
       <div class="flex items-center justify-between gap-4">
         <div class="relative w-full max-w-sm">
@@ -190,7 +503,7 @@
       </div>
 
       <!-- DYNAMIC CONTENT LIST -->
-      <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         <div
           v-for="item in filteredItems"
           :key="item.id"
@@ -270,7 +583,10 @@
           </div>
         </div>
       </div>
-    </main>
+      </template>
+        </div>
+      </main>
+    </div>
 
     <!-- CREATE / EDIT MODAL -->
     <div v-if="modal.show" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
@@ -830,6 +1146,89 @@
         </div>
       </div>
     </div>
+
+    <!-- RESUME PDF PREVIEW MODAL -->
+    <div
+      v-if="resumePreviewModal.show && hasActiveResume"
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md"
+      @click.self="resumePreviewModal.show = false"
+    >
+      <div class="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-5xl p-4 sm:p-5 shadow-2xl flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-3 pb-3 border-b border-gray-800">
+          <div class="min-w-0">
+            <h3 class="text-sm sm:text-base font-display font-bold text-white truncate">
+              {{ store.resume.fileName }}
+            </h3>
+            <p class="text-[11px] font-mono text-gray-400">
+              {{ store.resume.source === 'firebase' ? 'Hosted on Firebase Storage' : 'Bundled Default CV' }}
+            </p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <a
+              :href="store.resume.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-200 transition-colors flex items-center gap-1.5"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+              <span>Open in New Tab</span>
+            </a>
+            <button
+              type="button"
+              @click="resumePreviewModal.show = false"
+              class="p-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white transition-colors"
+              title="Close"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+        <div class="h-[78vh] w-full rounded-xl overflow-hidden bg-gray-950 border border-gray-800">
+          <iframe
+            :src="store.resume.url"
+            :title="store.resume.fileName || 'Resume PDF'"
+            class="w-full h-full"
+          ></iframe>
+        </div>
+      </div>
+    </div>
+
+    <!-- DELETE RESUME CONFIRMATION MODAL -->
+    <div v-if="deleteResumeModal.show" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+      <div class="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-md p-6 shadow-2xl relative text-center">
+        <div class="w-12 h-12 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-400 flex items-center justify-center mx-auto mb-4 text-xl">
+          🗑️
+        </div>
+        <h3 class="text-lg font-display font-bold text-white mb-2">
+          Delete Resume / CV?
+        </h3>
+        <p class="text-xs text-gray-400 leading-relaxed mb-6">
+          Are you sure you want to delete <strong class="text-gray-200">{{ store.resume?.fileName || 'your CV' }}</strong>?
+          <span v-if="store.resume?.source === 'firebase'"> The PDF will be removed from Firebase Storage and the</span>
+          <span v-else> The</span>
+          <strong class="text-gray-200"> Download CV</strong> button on your Hero section will be hidden until you upload a new one.
+        </p>
+
+        <div class="flex items-center justify-center gap-3">
+          <button
+            type="button"
+            @click="deleteResumeModal.show = false"
+            :disabled="deleteResumeModal.loading"
+            class="px-4 py-2 rounded-xl text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-300 transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            @click="handleConfirmDeleteResume"
+            :disabled="deleteResumeModal.loading"
+            class="px-5 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white transition-colors disabled:opacity-50"
+          >
+            {{ deleteResumeModal.loading ? 'Deleting...' : 'Yes, Delete CV' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -868,14 +1267,17 @@ const loading = ref(false)
 const modalLoading = ref(false)
 const activeTab = ref('blogs')
 const searchQuery = ref('')
+const sidebarOpen = ref(false)
 
 // Template Refs for file upload
 const heroFileInput = ref(null)
 const screenshotsFileInput = ref(null)
 const slidesFileInput = ref(null)
+const resumeFileInput = ref(null)
 
 // Drag and drop index
 const draggedIndex = ref(null)
+const resumeDragActive = ref(false)
 
 // Upload state tracking
 const heroUpload = reactive({
@@ -892,6 +1294,22 @@ const screenshotsUpload = reactive({
 const slidesUpload = reactive({
   isUploading: false,
   progress: 0
+})
+
+const resumeUpload = reactive({
+  isUploading: false,
+  progress: 0,
+  fileName: ''
+})
+
+// Resume Preview & Delete Modals
+const resumePreviewModal = reactive({
+  show: false
+})
+
+const deleteResumeModal = reactive({
+  show: false,
+  loading: false
 })
 
 // Delete Image Confirmation Modal
@@ -923,15 +1341,39 @@ const toast = reactive({
   type: 'success'
 })
 
-const tabs = [
-  { id: 'blogs', title: 'Blogs', icon: '📝' },
-  { id: 'projects', title: 'Projects', icon: '🚀' },
-  { id: 'speaking', title: 'Speaking', icon: '🎤' },
-  { id: 'journey', title: 'Tech Journey', icon: '🧭' },
-  { id: 'experience', title: 'Experience', icon: '💼' },
-  { id: 'skills', title: 'Skills', icon: '⚡' },
-  { id: 'education', title: 'Education', icon: '🎓' }
+const sidebarGroups = [
+  {
+    label: 'Portfolio',
+    items: [
+      { id: 'blogs', title: 'Blogs', icon: '📝' },
+      { id: 'projects', title: 'Projects', icon: '🚀' },
+      { id: 'speaking', title: 'Speaking', icon: '🎤' }
+    ]
+  },
+  {
+    label: 'Career & Bio',
+    items: [
+      { id: 'journey', title: 'Tech Journey', icon: '🧭' },
+      { id: 'experience', title: 'Experience', icon: '💼' },
+      { id: 'skills', title: 'Skills', icon: '⚡' },
+      { id: 'education', title: 'Education', icon: '🎓' }
+    ]
+  },
+  {
+    label: 'Documents',
+    items: [
+      { id: 'resume', title: 'Resume / CV', icon: '📄' }
+    ]
+  }
 ]
+
+const tabs = sidebarGroups.flatMap(g => g.items)
+
+const selectTab = (tabId) => {
+  activeTab.value = tabId
+  searchQuery.value = ''
+  sidebarOpen.value = false
+}
 
 const modal = reactive({
   show: false,
@@ -960,9 +1402,12 @@ const showToast = (message, type = 'success') => {
   }, 4000)
 }
 
+const activeTabObj = computed(() => {
+  return tabs.find(t => t.id === activeTab.value) || null
+})
+
 const activeTabTitle = computed(() => {
-  const match = tabs.find(t => t.id === activeTab.value)
-  return match ? match.title : 'Item'
+  return activeTabObj.value ? activeTabObj.value.title : 'Item'
 })
 
 const currentItems = computed(() => {
@@ -980,6 +1425,32 @@ const currentItems = computed(() => {
   return [...list].sort((a, b) => (Number(b.order) || 0) - (Number(a.order) || 0))
 })
 
+const hasActiveResume = computed(() => {
+  return Boolean(store.resume?.url) && !store.resume?.deleted
+})
+
+const formattedResumeSize = computed(() => {
+  const bytes = store.resume?.fileSize
+  if (!bytes || typeof bytes !== 'number') return ''
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+})
+
+const formattedResumeUpdatedAt = computed(() => {
+  const raw = store.resume?.updatedAt
+  if (!raw) return ''
+  const date = typeof raw?.toDate === 'function' ? raw.toDate() : new Date(raw)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  })
+})
+
 const getCollectionCount = (tabId) => {
   switch (tabId) {
     case 'blogs': return store.blogs?.length || 0
@@ -989,6 +1460,7 @@ const getCollectionCount = (tabId) => {
     case 'experience': return store.experience?.length || 0
     case 'skills': return store.skills?.length || 0
     case 'education': return store.education?.length || 0
+    case 'resume': return hasActiveResume.value ? 1 : 0
     default: return 0
   }
 }
@@ -1335,6 +1807,128 @@ const saveModalItem = async () => {
     showToast(err.message, 'error')
   } finally {
     modalLoading.value = false
+  }
+}
+
+// Resume / CV Management Handlers
+const triggerResumeFileInput = () => {
+  if (resumeFileInput.value) {
+    resumeFileInput.value.click()
+  }
+}
+
+const openResumePreview = () => {
+  if (!hasActiveResume.value) return
+  resumePreviewModal.show = true
+}
+
+const uploadResumeFile = async (file) => {
+  if (!file) return
+
+  const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
+  if (!isPdf) {
+    showToast('Please select a valid PDF file (.pdf)', 'error')
+    return
+  }
+
+  const maxBytes = 15 * 1024 * 1024
+  if (file.size > maxBytes) {
+    showToast('PDF file is too large (max 15 MB)', 'error')
+    return
+  }
+
+  const previousStorageTarget = store.resume?.source === 'firebase'
+    ? (store.resume.storagePath || store.resume.url)
+    : null
+
+  resumeUpload.isUploading = true
+  resumeUpload.progress = 0
+  resumeUpload.fileName = file.name
+
+  try {
+    const { downloadUrl, fullPath } = await uploadFileToStorage(
+      file,
+      'resume',
+      (progress) => {
+        resumeUpload.progress = progress
+      },
+      { contentType: 'application/pdf' }
+    )
+
+    await setCollectionDoc(
+      'settings',
+      'resume',
+      {
+        url: downloadUrl,
+        storagePath: fullPath,
+        fileName: file.name,
+        fileSize: file.size,
+        uploadedAt: new Date().toISOString(),
+        deleted: false
+      },
+      false
+    )
+
+    // Clean up previous Firebase Storage file after new one is safely persisted
+    if (previousStorageTarget) {
+      await deleteStorageFile(previousStorageTarget)
+    }
+
+    await store.fetchResume()
+    showToast('Resume uploaded and live on Hero!')
+  } catch (err) {
+    showToast(err.message || 'Failed to upload resume', 'error')
+  } finally {
+    resumeUpload.isUploading = false
+    resumeUpload.progress = 0
+    resumeUpload.fileName = ''
+    if (resumeFileInput.value) resumeFileInput.value.value = ''
+  }
+}
+
+const handleResumeUpload = async (e) => {
+  const file = e.target.files?.[0]
+  await uploadResumeFile(file)
+}
+
+const handleResumeDrop = async (e) => {
+  resumeDragActive.value = false
+  if (resumeUpload.isUploading) return
+  const file = e.dataTransfer?.files?.[0]
+  await uploadResumeFile(file)
+}
+
+const handleConfirmDeleteResume = async () => {
+  deleteResumeModal.loading = true
+  try {
+    if (store.resume?.source === 'firebase') {
+      const storageTarget = store.resume.storagePath || store.resume.url
+      if (storageTarget) {
+        await deleteStorageFile(storageTarget)
+      }
+    }
+
+    await setCollectionDoc(
+      'settings',
+      'resume',
+      {
+        url: null,
+        storagePath: null,
+        fileName: null,
+        fileSize: null,
+        deleted: true
+      },
+      false
+    )
+
+    await store.fetchResume()
+    deleteResumeModal.show = false
+    resumePreviewModal.show = false
+    showToast('Resume deleted. Download CV button is now hidden.')
+  } catch (err) {
+    showToast(err.message || 'Failed to delete resume', 'error')
+  } finally {
+    deleteResumeModal.loading = false
   }
 }
 
