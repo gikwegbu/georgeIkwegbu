@@ -277,6 +277,15 @@
                 <span>{{ hasActiveResume ? 'Update CV' : 'Upload CV' }}</span>
               </button>
               <button
+                v-else-if="activeTab === 'about'"
+                @click="saveAboutSection"
+                :disabled="aboutSaving || aboutImageUpload.isUploading"
+                class="px-4 py-2 rounded-xl text-xs font-bold bg-electric-blue text-black hover:opacity-90 transition-opacity flex items-center gap-1.5 shadow-lg shadow-electric-blue/10 disabled:opacity-50"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                <span>{{ aboutSaving ? 'Saving...' : 'Save Changes' }}</span>
+              </button>
+              <button
                 v-else
                 @click="openAddModal"
                 class="px-4 py-2 rounded-xl text-xs font-bold bg-electric-blue text-black hover:opacity-90 transition-opacity flex items-center gap-1.5 shadow-lg shadow-electric-blue/10"
@@ -287,8 +296,276 @@
             </div>
           </div>
 
+      <!-- DEDICATED ABOUT ME MANAGER -->
+      <section v-if="activeTab === 'about'" class="space-y-6">
+        <input
+          ref="aboutImageFileInput"
+          type="file"
+          accept="image/*"
+          class="hidden"
+          @change="handleAboutImageUpload"
+        />
+
+        <!-- Upload Progress Banner -->
+        <div
+          v-if="aboutImageUpload.isUploading"
+          class="p-4 rounded-2xl bg-electric-blue/10 border border-electric-blue/30 space-y-2"
+        >
+          <div class="flex items-center justify-between text-xs font-mono text-electric-blue">
+            <span>Uploading {{ aboutImageUpload.fileName || 'profile image' }} to Firebase Storage...</span>
+            <span>{{ aboutImageUpload.progress }}%</span>
+          </div>
+          <div class="w-full h-2 bg-gray-800 rounded-full overflow-hidden">
+            <div
+              class="h-full bg-electric-blue transition-all duration-200"
+              :style="{ width: aboutImageUpload.progress + '%' }"
+            ></div>
+          </div>
+        </div>
+
+        <!-- PROFILE PHOTO CARD -->
+        <div
+          @dragover.prevent="aboutImageDragActive = true"
+          @dragleave.prevent="aboutImageDragActive = false"
+          @drop.prevent="handleAboutImageDrop"
+          class="bg-gray-900/60 border rounded-2xl p-6 transition-all duration-200"
+          :class="aboutImageDragActive ? 'border-electric-blue bg-electric-blue/5' : 'border-gray-800'"
+        >
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div class="flex items-center gap-5 min-w-0">
+              <!-- Clickable Avatar Preview -->
+              <div
+                @click="openImagePreview(store.about?.imageUrl, store.about?.imageFileName || 'About Me Photo')"
+                class="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0 rounded-full border-2 border-gray-700 hover:border-electric-blue overflow-hidden bg-gray-950 cursor-zoom-in group transition-colors"
+                title="Click to view full image"
+              >
+                <img
+                  :src="store.about?.imageUrl"
+                  alt="George Ikwegbu"
+                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                />
+                <div class="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-center justify-center">
+                  <span class="opacity-0 group-hover:opacity-100 text-[10px] font-mono text-white bg-black/70 px-2 py-0.5 rounded-md">
+                    View
+                  </span>
+                </div>
+              </div>
+
+              <div class="min-w-0 space-y-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span
+                    class="px-2.5 py-0.5 rounded-full text-[10px] font-mono border"
+                    :class="store.about?.imageSource === 'firebase'
+                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                      : 'bg-amber-500/10 text-amber-300 border-amber-500/30'"
+                  >
+                    {{ store.about?.imageSource === 'firebase' ? 'Cloud Storage' : 'Bundled Default' }}
+                  </span>
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-electric-blue/10 text-electric-blue border border-electric-blue/20">
+                    About Section Photo
+                  </span>
+                </div>
+
+                <h3 class="text-base sm:text-lg font-bold text-white truncate">
+                  {{ store.about?.imageFileName || 'gikwegbu.png' }}
+                </h3>
+
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-400 font-mono">
+                  <span v-if="formattedAboutImageSize">Size: {{ formattedAboutImageSize }}</span>
+                  <span v-if="store.about?.imageSource === 'default'" class="text-amber-300/80">
+                    Using built-in photo — upload a new image to replace it, or delete any uploaded photo to revert back here.
+                  </span>
+                  <span v-else class="text-gray-400">
+                    Deleting this photo will automatically revert to the default bundled photo.
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Photo Actions -->
+            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                @click="openImagePreview(store.about?.imageUrl, store.about?.imageFileName || 'About Me Photo')"
+                class="px-4 py-2 rounded-xl text-xs font-medium bg-gray-800 hover:bg-gray-700 text-white border border-gray-700 transition-colors flex items-center gap-1.5"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                <span>View</span>
+              </button>
+
+              <button
+                type="button"
+                @click="triggerAboutImageFileInput"
+                :disabled="aboutImageUpload.isUploading"
+                class="px-4 py-2 rounded-xl text-xs font-bold bg-electric-blue text-black hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center gap-1.5"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                <span>{{ store.about?.imageSource === 'firebase' ? 'Update Photo' : 'Upload Photo' }}</span>
+              </button>
+
+              <button
+                v-if="store.about?.imageSource === 'firebase'"
+                type="button"
+                @click="deleteAboutImageModal.show = true"
+                :disabled="aboutImageUpload.isUploading"
+                class="px-4 py-2 rounded-xl text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20 hover:bg-rose-500/20 transition-colors disabled:opacity-50 flex items-center gap-1.5"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                <span>Delete</span>
+              </button>
+            </div>
+          </div>
+
+          <p class="mt-4 pt-4 border-t border-gray-800/80 text-[11px] font-mono text-gray-500">
+            Tip: Drag &amp; drop an image (PNG, JPG, WebP — max 10 MB) anywhere on this card to update your About photo.
+          </p>
+        </div>
+
+        <!-- BIO & STATS FORM -->
+        <form @submit.prevent="saveAboutSection" class="space-y-6">
+          <!-- About Bio Card -->
+          <div class="bg-gray-900/60 border border-gray-800 rounded-2xl p-6 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-display font-bold text-white">About Me Bio</h3>
+                <p class="text-xs text-gray-400 mt-0.5">Use blank lines between paragraphs — formatting is preserved on the live site.</p>
+              </div>
+              <span v-if="aboutFormDirty" class="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                Unsaved changes
+              </span>
+            </div>
+
+            <textarea
+              v-model="aboutForm.bio"
+              @input="aboutFormDirty = true"
+              rows="8"
+              required
+              placeholder="Write your About Me bio..."
+              class="w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-3 text-sm text-white leading-relaxed placeholder-gray-600 focus:outline-none focus:border-electric-blue transition-colors custom-scrollbar"
+            ></textarea>
+          </div>
+
+          <!-- Stats / Highlights Card -->
+          <div class="bg-gray-900/60 border border-gray-800 rounded-2xl p-6 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 class="text-base font-display font-bold text-white">Highlights &amp; Stats</h3>
+                <p class="text-xs text-gray-400 mt-0.5">Manage the stat cards displayed below your About section (e.g. Years Experience, Apps Shipped).</p>
+              </div>
+              <button
+                type="button"
+                @click="addAboutStat"
+                class="px-3.5 py-2 rounded-xl text-xs font-medium bg-gray-800 hover:bg-gray-700 text-electric-blue border border-gray-700 transition-colors flex items-center gap-1.5 self-start sm:self-auto"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                <span>Add Stat</span>
+              </button>
+            </div>
+
+            <div class="space-y-3">
+              <div
+                v-for="(stat, idx) in aboutForm.stats"
+                :key="idx"
+                class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center p-3.5 rounded-xl bg-gray-950/80 border border-gray-800"
+              >
+                <div class="sm:col-span-3">
+                  <label class="block text-[10px] font-mono text-gray-500 uppercase mb-1">Value *</label>
+                  <input
+                    v-model="stat.value"
+                    @input="aboutFormDirty = true"
+                    type="text"
+                    required
+                    placeholder="e.g. 5+"
+                    class="w-full bg-gray-900 border border-gray-800 rounded-lg px-3 py-2 text-sm font-display font-bold text-electric-blue placeholder-gray-600 focus:outline-none focus:border-electric-blue transition-colors"
+                  />
+                </div>
+                <div class="sm:col-span-7">
+                  <label class="block text-[10px] font-mono text-gray-500 uppercase mb-1">Label *</label>
+                  <input
+                    v-model="stat.label"
+                    @input="aboutFormDirty = true"
+                    type="text"
+                    required
+                    placeholder="e.g. Years Experience"
+                    class="w-full bg-gray-900 border border-gray-800 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-electric-blue transition-colors"
+                  />
+                </div>
+                <div class="sm:col-span-2 flex items-center justify-end gap-1.5 sm:pt-4">
+                  <button
+                    type="button"
+                    @click="moveAboutStat(idx, -1)"
+                    :disabled="idx === 0"
+                    class="p-1.5 rounded-lg bg-gray-900 border border-gray-800 text-gray-400 hover:text-white disabled:opacity-30 transition-colors"
+                    title="Move up"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    @click="moveAboutStat(idx, 1)"
+                    :disabled="idx === aboutForm.stats.length - 1"
+                    class="p-1.5 rounded-lg bg-gray-900 border border-gray-800 text-gray-400 hover:text-white disabled:opacity-30 transition-colors"
+                    title="Move down"
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    @click="removeAboutStat(idx)"
+                    :disabled="aboutForm.stats.length <= 1"
+                    class="p-1.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 hover:bg-rose-500/20 disabled:opacity-30 transition-colors"
+                    title="Remove stat"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Stat Cards Preview -->
+            <div class="pt-4 border-t border-gray-800/80">
+              <div class="text-[11px] font-mono text-gray-500 mb-3">Live Preview</div>
+              <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div
+                  v-for="(stat, idx) in aboutForm.stats"
+                  :key="`preview-${idx}`"
+                  class="text-center p-4 bg-black/60 rounded-xl border border-gray-800"
+                >
+                  <div class="text-2xl font-bold text-electric-blue font-display mb-1">
+                    {{ stat.value || '—' }}
+                  </div>
+                  <div class="text-[11px] text-gray-400 uppercase tracking-wide truncate">
+                    {{ stat.label || 'Stat Label' }}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Form Action Footer -->
+          <div class="flex items-center justify-end gap-3">
+            <button
+              v-if="aboutFormDirty"
+              type="button"
+              @click="resetAboutForm"
+              :disabled="aboutSaving"
+              class="px-4 py-2.5 rounded-xl text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-300 transition-colors"
+            >
+              Discard Edits
+            </button>
+            <button
+              type="submit"
+              :disabled="aboutSaving"
+              class="px-6 py-2.5 rounded-xl text-xs font-bold bg-electric-blue text-black hover:opacity-90 transition-opacity disabled:opacity-50 shadow-lg shadow-electric-blue/10"
+            >
+              {{ aboutSaving ? 'Saving to Firestore...' : 'Save About Section' }}
+            </button>
+          </div>
+        </form>
+      </section>
+
       <!-- DEDICATED RESUME / CV MANAGER -->
-      <section v-if="activeTab === 'resume'" class="space-y-6">
+      <section v-else-if="activeTab === 'resume'" class="space-y-6">
         <input
           ref="resumeFileInput"
           type="file"
@@ -1229,11 +1506,49 @@
         </div>
       </div>
     </div>
+
+    <!-- DELETE ABOUT PHOTO CONFIRMATION MODAL -->
+    <div v-if="deleteAboutImageModal.show" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+      <div class="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-md p-6 shadow-2xl relative text-center">
+        <div class="w-12 h-12 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-400 flex items-center justify-center mx-auto mb-4 text-xl">
+          🗑️
+        </div>
+        <h3 class="text-lg font-display font-bold text-white mb-2">
+          Delete Custom Profile Photo?
+        </h3>
+        <p class="text-xs text-gray-400 leading-relaxed mb-5">
+          This will delete <strong class="text-gray-200">{{ store.about?.imageFileName || 'your uploaded photo' }}</strong> from Firebase Storage and automatically revert the About section back to your default bundled photo (<span class="font-mono text-gray-300">gikwegbu.png</span>).
+        </p>
+
+        <div v-if="store.about?.imageUrl" class="h-28 w-28 rounded-full overflow-hidden bg-black/50 border border-gray-800 mx-auto mb-6">
+          <img :src="store.about.imageUrl" alt="To delete" class="h-full w-full object-cover" />
+        </div>
+
+        <div class="flex items-center justify-center gap-3">
+          <button
+            type="button"
+            @click="deleteAboutImageModal.show = false"
+            :disabled="deleteAboutImageModal.loading"
+            class="px-4 py-2 rounded-xl text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-300 transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            @click="handleConfirmDeleteAboutImage"
+            :disabled="deleteAboutImageModal.loading"
+            class="px-5 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white transition-colors disabled:opacity-50"
+          >
+            {{ deleteAboutImageModal.loading ? 'Deleting...' : 'Delete & Revert to Default' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { auth, googleProvider } from '../firebase/config'
 import {
   signInWithPopup,
@@ -1274,10 +1589,31 @@ const heroFileInput = ref(null)
 const screenshotsFileInput = ref(null)
 const slidesFileInput = ref(null)
 const resumeFileInput = ref(null)
+const aboutImageFileInput = ref(null)
 
 // Drag and drop index
 const draggedIndex = ref(null)
 const resumeDragActive = ref(false)
+const aboutImageDragActive = ref(false)
+
+// About Section Editor State
+const aboutSaving = ref(false)
+const aboutFormDirty = ref(false)
+const aboutForm = reactive({
+  bio: '',
+  stats: []
+})
+
+const aboutImageUpload = reactive({
+  isUploading: false,
+  progress: 0,
+  fileName: ''
+})
+
+const deleteAboutImageModal = reactive({
+  show: false,
+  loading: false
+})
 
 // Upload state tracking
 const heroUpload = reactive({
@@ -1353,6 +1689,7 @@ const sidebarGroups = [
   {
     label: 'Career & Bio',
     items: [
+      { id: 'about', title: 'About Me', icon: '👤' },
       { id: 'journey', title: 'Tech Journey', icon: '🧭' },
       { id: 'experience', title: 'Experience', icon: '💼' },
       { id: 'skills', title: 'Skills', icon: '⚡' },
@@ -1437,6 +1774,14 @@ const formattedResumeSize = computed(() => {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 })
 
+const formattedAboutImageSize = computed(() => {
+  const bytes = store.about?.imageFileSize
+  if (!bytes || typeof bytes !== 'number') return ''
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+})
+
 const formattedResumeUpdatedAt = computed(() => {
   const raw = store.resume?.updatedAt
   if (!raw) return ''
@@ -1460,6 +1805,7 @@ const getCollectionCount = (tabId) => {
     case 'experience': return store.experience?.length || 0
     case 'skills': return store.skills?.length || 0
     case 'education': return store.education?.length || 0
+    case 'about': return store.about?.stats?.length || 0
     case 'resume': return hasActiveResume.value ? 1 : 0
     default: return 0
   }
@@ -1929,6 +2275,195 @@ const handleConfirmDeleteResume = async () => {
     showToast(err.message || 'Failed to delete resume', 'error')
   } finally {
     deleteResumeModal.loading = false
+  }
+}
+
+// About Me Section Handlers
+const syncAboutForm = (force = false) => {
+  if (!force && aboutFormDirty.value) return
+  aboutForm.bio = store.about?.bio || ''
+  aboutForm.stats = (store.about?.stats || []).map(s => ({
+    label: s.label || '',
+    value: s.value || ''
+  }))
+  aboutFormDirty.value = false
+}
+
+watch(() => store.about, () => {
+  syncAboutForm(false)
+}, { immediate: true, deep: true })
+
+const resetAboutForm = () => {
+  syncAboutForm(true)
+  showToast('Discarded unsaved About edits')
+}
+
+const addAboutStat = () => {
+  aboutForm.stats.push({ value: '', label: '' })
+  aboutFormDirty.value = true
+}
+
+const removeAboutStat = (idx) => {
+  if (aboutForm.stats.length <= 1) return
+  aboutForm.stats.splice(idx, 1)
+  aboutFormDirty.value = true
+}
+
+const moveAboutStat = (idx, direction) => {
+  const targetIdx = idx + direction
+  if (targetIdx < 0 || targetIdx >= aboutForm.stats.length) return
+  const [moved] = aboutForm.stats.splice(idx, 1)
+  aboutForm.stats.splice(targetIdx, 0, moved)
+  aboutFormDirty.value = true
+}
+
+const saveAboutSection = async () => {
+  const trimmedBio = (aboutForm.bio || '').trim()
+  if (!trimmedBio) {
+    showToast('Bio cannot be empty', 'error')
+    return
+  }
+
+  const cleanedStats = aboutForm.stats
+    .map(s => ({ value: (s.value || '').trim(), label: (s.label || '').trim() }))
+    .filter(s => s.value && s.label)
+
+  if (cleanedStats.length === 0) {
+    showToast('Please include at least one stat with both a value and a label', 'error')
+    return
+  }
+
+  aboutSaving.value = true
+  try {
+    await setCollectionDoc(
+      'settings',
+      'about',
+      {
+        bio: trimmedBio,
+        stats: cleanedStats
+      },
+      true
+    )
+    aboutFormDirty.value = false
+    await store.fetchAbout()
+    syncAboutForm(true)
+    showToast('About section updated and live!')
+  } catch (err) {
+    showToast(err.message || 'Failed to save About section', 'error')
+  } finally {
+    aboutSaving.value = false
+  }
+}
+
+const triggerAboutImageFileInput = () => {
+  if (aboutImageFileInput.value) {
+    aboutImageFileInput.value.click()
+  }
+}
+
+const uploadAboutImageFile = async (file) => {
+  if (!file) return
+
+  if (!file.type || !file.type.startsWith('image/')) {
+    showToast('Please select a valid image file (PNG, JPG, WebP, etc.)', 'error')
+    return
+  }
+
+  const maxBytes = 10 * 1024 * 1024
+  if (file.size > maxBytes) {
+    showToast('Image file is too large (max 10 MB)', 'error')
+    return
+  }
+
+  const previousStorageTarget = store.about?.imageSource === 'firebase'
+    ? (store.about.imageStoragePath || store.about.imageUrl)
+    : null
+
+  aboutImageUpload.isUploading = true
+  aboutImageUpload.progress = 0
+  aboutImageUpload.fileName = file.name
+
+  try {
+    const { downloadUrl, fullPath } = await uploadFileToStorage(
+      file,
+      'about',
+      (progress) => {
+        aboutImageUpload.progress = progress
+      },
+      { contentType: file.type }
+    )
+
+    await setCollectionDoc(
+      'settings',
+      'about',
+      {
+        imageUrl: downloadUrl,
+        imageStoragePath: fullPath,
+        imageFileName: file.name,
+        imageFileSize: file.size,
+        imageUpdatedAt: new Date().toISOString()
+      },
+      true
+    )
+
+    if (previousStorageTarget) {
+      await deleteStorageFile(previousStorageTarget)
+    }
+
+    await store.fetchAbout()
+    showToast('About photo uploaded and live!')
+  } catch (err) {
+    showToast(err.message || 'Failed to upload photo', 'error')
+  } finally {
+    aboutImageUpload.isUploading = false
+    aboutImageUpload.progress = 0
+    aboutImageUpload.fileName = ''
+    if (aboutImageFileInput.value) aboutImageFileInput.value.value = ''
+  }
+}
+
+const handleAboutImageUpload = async (e) => {
+  const file = e.target.files?.[0]
+  await uploadAboutImageFile(file)
+}
+
+const handleAboutImageDrop = async (e) => {
+  aboutImageDragActive.value = false
+  if (aboutImageUpload.isUploading) return
+  const file = e.dataTransfer?.files?.[0]
+  await uploadAboutImageFile(file)
+}
+
+const handleConfirmDeleteAboutImage = async () => {
+  deleteAboutImageModal.loading = true
+  try {
+    if (store.about?.imageSource === 'firebase') {
+      const storageTarget = store.about.imageStoragePath || store.about.imageUrl
+      if (storageTarget) {
+        await deleteStorageFile(storageTarget)
+      }
+    }
+
+    await setCollectionDoc(
+      'settings',
+      'about',
+      {
+        imageUrl: null,
+        imageStoragePath: null,
+        imageFileName: null,
+        imageFileSize: null,
+        imageUpdatedAt: null
+      },
+      true
+    )
+
+    await store.fetchAbout()
+    deleteAboutImageModal.show = false
+    showToast('Custom photo deleted. Reverted to default photo.')
+  } catch (err) {
+    showToast(err.message || 'Failed to delete photo', 'error')
+  } finally {
+    deleteAboutImageModal.loading = false
   }
 }
 

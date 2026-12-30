@@ -12,7 +12,7 @@
           <div class="relative w-64 h-64 md:w-80 md:h-80">
             <div class="absolute inset-0 bg-electric-blue rounded-full blur-2xl opacity-20 animate-pulse"></div>
             <div class="relative w-full h-full rounded-full border-4 border-gray-800 overflow-hidden bg-gray-900 group hover:border-electric-blue transition-colors duration-300">
-               <img src="../assets/images/gikwegbu.png" alt="George Ikwegbu" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+               <img :src="aboutImage" alt="George Ikwegbu" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
             </div>
           </div>
         </div>
@@ -29,7 +29,7 @@
           </h2>
           
           <div class="space-y-4 text-gray-300 text-lg leading-relaxed whitespace-pre-line">
-            {{ profile.bio }}
+            {{ aboutBio }}
           </div>
         </div>
       </div>
@@ -37,8 +37,8 @@
       <!-- Stats Row -->
       <div class="mt-20 grid grid-cols-2 md:grid-cols-4 gap-8">
         <div 
-          v-for="(stat, index) in profile.stats" 
-          :key="stat.label"
+          v-for="(stat, index) in aboutStats" 
+          :key="`${stat.label}-${index}`"
           class="text-center p-6 bg-gray-900/50 rounded-xl hover:bg-gray-800/50 transition-colors duration-300 border border-gray-800 hover:border-electric-blue/30"
           v-motion
           :initial="{ opacity: 0, y: 30 }"
@@ -57,5 +57,12 @@
 </template>
 
 <script setup>
-import { profile } from '../data/profile'
+import { computed } from 'vue'
+import { useMainStore } from '../store'
+
+const store = useMainStore()
+
+const aboutImage = computed(() => store.about?.imageUrl)
+const aboutBio = computed(() => store.about?.bio || '')
+const aboutStats = computed(() => store.about?.stats || [])
 </script>
