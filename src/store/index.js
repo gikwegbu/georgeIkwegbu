@@ -9,7 +9,9 @@ import { experience as initialExperience } from '../data/experience'
 import { skills as initialSkills } from '../data/skills'
 import { education as initialEducation } from '../data/education'
 import { speakingEngagements as initialSpeaking } from '../data/speaking'
+import { profile as initialProfile } from '../data/profile'
 import defaultResumePdf from '../assets/George_Ikwegbu_CV.pdf'
+import defaultAboutImage from '../assets/images/gikwegbu.png'
 
 const DEFAULT_RESUME = {
     url: defaultResumePdf,
@@ -20,6 +22,17 @@ const DEFAULT_RESUME = {
     source: 'default',
     deleted: false
 }
+
+const createDefaultAbout = () => ({
+    bio: initialProfile.bio,
+    stats: initialProfile.stats.map(s => ({ ...s })),
+    imageUrl: defaultAboutImage,
+    imageStoragePath: null,
+    imageFileName: 'gikwegbu.png',
+    imageFileSize: null,
+    imageSource: 'default',
+    updatedAt: null
+})
 
 export const useMainStore = defineStore('main', {
     state: () => ({
@@ -43,6 +56,10 @@ export const useMainStore = defineStore('main', {
         // Resume / CV document (fetched from settings/resume)
         resume: null,
         resumeLoaded: false,
+
+        // About Me section (fetched from settings/about, defaults to bundled profile & photo)
+        about: createDefaultAbout(),
+        aboutLoaded: false,
 
         // Loading and error states
         isLoadingData: false,
@@ -89,7 +106,8 @@ export const useMainStore = defineStore('main', {
                     this.fetchSkills(),
                     this.fetchEducation(),
                     this.fetchSpeaking(),
-                    this.fetchResume()
+                    this.fetchResume(),
+                    this.fetchAbout()
                 ])
                 this.lastFetchedAt = new Date().toISOString()
             } catch (error) {
@@ -212,6 +230,36 @@ export const useMainStore = defineStore('main', {
                 }
             } finally {
                 this.resumeLoaded = true
+            }
+        },
+
+        async fetchAbout() {
+            try {
+                const data = await getSingleDoc('settings', 'about')
+                if (!data) {
+                    this.about = createDefaultAbout()
+                } else {
+                    const hasCustomImage = Boolean(data.imageUrl)
+                    this.about = {
+                        bio: typeof data.bio === 'string' ? data.bio : initialProfile.bio,
+                        stats: Array.isArray(data.stats) && data.stats.length > 0
+                            ? data.stats.map(s => ({ label: s.label || '', value: s.value || '' }))
+                            : initialProfile.stats.map(s => ({ ...s })),
+                        imageUrl: hasCustomImage ? data.imageUrl : defaultAboutImage,
+                        imageStoragePath: hasCustomImage ? (data.imageStoragePath || null) : null,
+                        imageFileName: hasCustomImage ? (data.imageFileName || 'profile-image') : 'gikwegbu.png',
+                        imageFileSize: hasCustomImage ? (data.imageFileSize || null) : null,
+                        imageSource: hasCustomImage ? 'firebase' : 'default',
+                        updatedAt: data.updatedAt || null
+                    }
+                }
+            } catch (err) {
+                console.warn('Fallback to static about:', err.message)
+                if (!this.about) {
+                    this.about = createDefaultAbout()
+                }
+            } finally {
+                this.aboutLoaded = true
             }
         }
     }
